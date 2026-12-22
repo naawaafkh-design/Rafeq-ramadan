@@ -319,10 +319,16 @@ new MutationObserver(paint).observe(box,{childList:true,subtree:true});
 const name=i=>'سورة '+N[V[i-1].s-1]+'، آية '+ar(V[i-1].id);
 const stop=()=>{playing=false;au.pause();el('play').textContent='▶ تشغيل'};
 const onPage=i=>{const m=meta(page);return i>=m.firstAyahId&&i<=m.lastAyahId};
-function go(i){if(i>6236){stop();return}sel=i;let p=page;while(p<604&&meta(p).lastAyahId<i)p++;while(p>1&&meta(p).firstAyahId>i)p--;if(p!==page)show(p);paint();
+const ready=new Map(),pending=new Set();let want=new Set();
+function link(i){const v=V[i-1],n=x=>String(x).padStart(3,'0');return 'https://everyayah.com/data/'+el('rec').value+'/'+n(v.s)+n(v.id)+'.mp3'}
+/* نجهّز الآيات الجاية قبل ما تخلص الحالية عشان ما يصير صمت بينها */
+function ahead(i){want=new Set();for(let k=i;k<=Math.min(V.length,i+3);k++)want.add(link(k));
+for(const [u,b] of ready)if(!want.has(u)&&au.src!==b){URL.revokeObjectURL(b);ready.delete(u)}
+for(const u of want){if(ready.has(u)||pending.has(u))continue;pending.add(u);
+fetch(u).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>{if(want.has(u))ready.set(u,URL.createObjectURL(b))}).catch(()=>{}).finally(()=>pending.delete(u))}}
+function go(i){if(i>V.length){stop();return}sel=i;let p=page;while(p<604&&meta(p).lastAyahId<i)p++;while(p>1&&meta(p).firstAyahId>i)p--;if(p!==page)show(p);paint();
 box.querySelector('[data-i="'+i+'"]')?.scrollIntoView({behavior:'smooth',block:'center'});
-const v=V[i-1],n=x=>String(x).padStart(3,'0');au.src='https://everyayah.com/data/'+el('rec').value+'/'+n(v.s)+n(v.id)+'.mp3';
-au.play().catch(fail)}
+const u=link(i);au.src=ready.get(u)||u;au.play().catch(fail);ahead(i)}
 function fail(e){if(!playing||e&&e.name==='AbortError')return;stop();el('where').textContent='الصوت ما اشتغل هنا. يشتغل بعد رفع الموقع على استضافتك مع اتصال إنترنت.'}
 au.onended=()=>{if(playing)go(sel+1)};au.onerror=()=>fail();
 el('play').onclick=()=>{if(!V)return;if(playing){stop();return}playing=true;el('play').textContent='⏸ إيقاف';go(sel&&onPage(sel)?sel:meta(page).firstAyahId)};
